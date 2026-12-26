@@ -1,8 +1,12 @@
 import type { SnrMeeting } from './SnrMeeting';
+export const outfitSlots = ['hatBack', 'hat2Back', 'base', 'skin', 'bodyMask', 'hat2', 'visor2', 'hat', 'visor'] as const;
+export type OutfitSlot = typeof outfitSlots[number];
+export type ObsOutfit = Partial<Record<OutfitSlot, { key: string; top?: string; width?: string; left?: string }>>;
 
 export interface OverlayState {
 	gameState: GameState;
 	players: overlayPlayer[];
+	hideNames?: boolean;
 
 }
 
@@ -26,6 +30,9 @@ export interface overlayPlayer {
 	realColor: string[];
 	nosColor?: string;
 	shiftedColor: number;
+	discordAvatarKey?: string;
+	outfit?: ObsOutfit;
+	hideVoice?: boolean;
 }
 
 export enum GameState {
@@ -43,6 +50,9 @@ export interface OtherTalking {
 
 export interface VoiceState {
 	snrMeeting?: SnrMeeting;
+	discordPrimary?: boolean;
+	discordImages?: Record<string, string>;
+	outfitImages?: Record<string, string>;
 	oldMeetingHud?: boolean;
 	assetSession?: string;
 	overlayState: OverlayState

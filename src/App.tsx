@@ -3,6 +3,7 @@ import { GameState, VoiceState, OverlayState, ModsType } from "./common/AmongUsS
 import makeStyles from "@material-ui/core/styles/makeStyles";
 import "./App.css";
 import Avatar from "./Avatar";
+import { mergeOutfitImages, resolveOutfit } from "./OutfitLayers";
 import { ISettings } from "./common/ISettings";
 import ioV2 from "socket.io-client";
 import { io as ioV4 } from "socket.io-client-v4";
@@ -108,6 +109,23 @@ function useWindowSize() {
 
 const query = new URLSearchParams(window.location.search.substring(1));
 let loaded = false;
+
+// Only keep thumbnails referenced by this frame. Never load a URL supplied via the voice server.
+export function mergeDiscordImages(previous: VoiceState, next: VoiceState): VoiceState {
+  const images: Record<string, string> = Object.create(null);
+  for (const player of next.overlayState.players) {
+    const key = player.discordAvatarKey;
+    if (!key || typeof key !== "string" || !/^[a-f0-9-]{36}$/.test(key)) continue;
+    const image = next.discordImages?.[key];
+    if (typeof image === "string" && image.length <= 20000 && /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(image)) {
+      images[key] = image;
+    } else if (previous.discordImages?.[key]) {
+      images[key] = previous.discordImages[key];
+    }
+  }
+  return { ...next, discordImages: images };
+}
+
 const App: React.FC = function () {
   const [voiceState, setVoiceState] = useState<VoiceState>({
     overlayState: {
@@ -156,6 +174,11 @@ const App: React.FC = function () {
     console.log("called useffect..");
     let socket: CompatibleSocket | undefined;
     let fallbackTimer: number | undefined;
+    let avatarTimer: number | undefined;
+    const clearAvatars = () => {
+      window.clearTimeout(avatarTimer);
+      setVoiceState((old) => ({ ...old, discordImages: undefined }));
+    };
     let disposed = false;
     let fallbackStarted = false;
     let assetSession = '';
@@ -203,6 +226,10 @@ const App: React.FC = function () {
         joinRoom(connectedSocket);
       });
       connectedSocket.on("disconnect", () => {
+        if (!disposed) {
+          clearAvatars();
+          setVoiceState((old) => ({ ...old, outfitImages: undefined }));
+        }
         console.log(`[socketIO v${socketIoVersion}] disconnect`);
       });
       connectedSocket.on("signal", (data: signalData) => {
@@ -216,7 +243,7 @@ const App: React.FC = function () {
           setCosmeticImages((old) => old[payload.source] === payload.png ? old : { ...old, [payload.source]: payload.png });
           return;
         }
-        if (!payload.overlayState?.players) return;
+        if (!Array.isArray(payload.overlayState?.players)) return;
         if (payload.assetSession !== assetSession) {
           assetSession = payload.assetSession || '';
           requestedAt.clear();
@@ -227,7 +254,11 @@ const App: React.FC = function () {
           [player.skinSource, player.bodyMaskSource].filter((source): source is string => !!source)
         ));
         senderSocketId = data.from || '';
-        setVoiceState(payload);
+        setVoiceState((old) => mergeOutfitImages(old, mergeDiscordImages(old, payload)));
+        if (payload.discordImages) {
+          window.clearTimeout(avatarTimer);
+          avatarTimer = window.setTimeout(clearAvatars, 15000);
+        }
         requestMissing();
       });
     };
@@ -268,6 +299,7 @@ const App: React.FC = function () {
     return () => {
       disposed = true;
       if (fallbackTimer) window.clearTimeout(fallbackTimer);
+      window.clearTimeout(avatarTimer);
       window.clearInterval(retryTimer);
       socket?.disconnect();
     };
@@ -371,7 +403,21 @@ interface AvatarOverlayProps {
   mod: ModsType;
 }
 
-const AvatarOverlay: React.FC<AvatarOverlayProps> = ({
+function DiscordOverlayIcon({ src, talking }: { src: string; talking: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <img
+      className={`overlay-discord-icon${talking ? " talking" : ""}`}
+      src={src}
+      alt=""
+      hidden={!loaded}
+      onLoad={() => setLoaded(true)}
+      onError={() => setLoaded(false)}
+    />
+  );
+}
+
+export const AvatarOverlay: React.FC<AvatarOverlayProps> = ({
   cosmeticImages,
   voiceState,
   gameState,
@@ -383,9 +429,11 @@ const AvatarOverlay: React.FC<AvatarOverlayProps> = ({
   const positionParse = position.replace("1", "");
   const isOnSide = positionParse === "right" || positionParse === "left";
   const showName =
+    !gameState.hideNames &&
     isOnSide &&
     (!compactOverlay || position === "right1" || position === "left1");
   const classnames: string[] = ["overlay-wrapper"];
+  if (voiceState.discordPrimary) classnames.push("discord-primary");
 
   if (
     gameState.gameState === GameState.UNKNOWN ||
@@ -427,43 +475,41 @@ const AvatarOverlay: React.FC<AvatarOverlayProps> = ({
   }, [gameState.players, voiceState.localIsAlive, voiceState.otherDead]);
   // console.log(gameState.players);
   players?.forEach((player) => {
-    if (
-      !voiceState.otherTalking[player.clientId] &&
-      !(player.isLocal && voiceState.localTalking) &&
-      compactOverlay
-    )
-      return;
-    // const peer = voiceState.playerSocketIds[player.clientId];
-
+    const voiceActivity = !player.hideVoice &&
+      (voiceState.otherTalking[player.clientId] || (player.isLocal && voiceState.localTalking));
+    if (!voiceActivity && compactOverlay) return;
     if (!player.connected && !player.isLocal) return;
-    const talking =
-      !player.inVent &&
-      (voiceState.otherTalking[player.clientId] ||
-        (player.isLocal && voiceState.localTalking));
+    const talking = !player.inVent && voiceActivity;
+    const discordIcon = player.discordAvatarKey && voiceState.discordImages?.[player.discordAvatarKey];
 
-    // const audio = voiceState.audioConnected[peer];
+    const character = (
+      <Avatar
+        outfit={resolveOutfit(player.outfit, voiceState.outfitImages)}
+        customSkin={player.skinSource ? cosmeticImages[player.skinSource] : undefined}
+        bodyMask={player.bodyMaskSource ? cosmeticImages[player.bodyMaskSource] : undefined}
+        player={player}
+        showborder={isOnSide && !compactOverlay}
+        connectionState="connected"
+        talking={talking}
+        borderColor="#2ecc71"
+        isAlive={!voiceState.otherDead[player.clientId] || (player.isLocal && !player.isDead)}
+        size={100}
+        lookLeft={!(positionParse === 'left' || positionParse === 'bottom_left')}
+        overflow={isOnSide && !showName}
+        showHat={true}
+        mod={voiceState.mod}
+      />
+    );
+    // Preserve the original DOM for legacy sources and their custom OBS CSS.
     avatars.push(
       <div key={player.id} className="player_wrapper">
         <div>
-          <Avatar
-            customSkin={player.skinSource ? cosmeticImages[player.skinSource] : undefined}
-            bodyMask={player.bodyMaskSource ? cosmeticImages[player.bodyMaskSource] : undefined}
-            key={player.id}
-            // connectionState={!connected ? 'disconnected' : audio ? 'connected' : 'novoice'}
-            player={player}
-            showborder={isOnSide && !compactOverlay}
-           // muted={player.isLocal}
-           // deafened={player.isLocal}
-            connectionState={'connected'}
-            talking={talking}
-            borderColor="#2ecc71"
-            isAlive={!voiceState.otherDead[player.clientId] || (player.isLocal && !player.isDead)}
-            size={100}
-            lookLeft={!(positionParse === 'left' || positionParse === 'bottom_left')}
-            overflow={isOnSide && !showName}
-            showHat={true}
-            mod={voiceState.mod}
-          />
+          {discordIcon ? (
+            <div className="overlay-avatar">
+              <DiscordOverlayIcon key={player.discordAvatarKey} src={discordIcon} talking={talking} />
+              <div className="overlay-character">{character}</div>
+            </div>
+          ) : character}
         </div>
         {showName && (
           <span

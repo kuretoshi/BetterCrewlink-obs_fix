@@ -16,6 +16,7 @@ import LinkOff from '@material-ui/icons/LinkOff';
 import ErrorOutline from '@material-ui/icons/ErrorOutline'; //@ts-ignore
 import RadioSVG from './static/radio.svg';
 import { getAvatarColors } from './common/AvatarGenerator';
+import { OutfitLayers, ResolvedOutfit } from './OutfitLayers';
 
 
 const useStyles = makeStyles(() => ({
@@ -55,6 +56,7 @@ const useStyles = makeStyles(() => ({
 }));
 
 export interface CanvasProps {
+	outfit?: ResolvedOutfit;
 	customSkin?: string;
 	bodyMask?: string;
 	hat: string;
@@ -76,6 +78,7 @@ export interface CanvasProps {
 }
 
 export interface AvatarProps {
+	outfit?: ResolvedOutfit;
 	customSkin?: string;
 	bodyMask?: string;
 	talking: boolean;
@@ -96,6 +99,7 @@ export interface AvatarProps {
 }
 
 const Avatar: React.FC<AvatarProps> = function ({
+	outfit,
 	customSkin,
 	bodyMask,
 	talking,
@@ -139,6 +143,7 @@ const Avatar: React.FC<AvatarProps> = function ({
 
 	const canvas = (
 		<Canvas
+			outfit={isAlive ? outfit : undefined}
 			customSkin={customSkin}
 			bodyMask={bodyMask}
 			className={classes.canvas}
@@ -247,6 +252,7 @@ const useCanvasStyles = makeStyles(() => ({
 }));
 
 function Canvas({
+	outfit,
 	customSkin,
 	bodyMask,
 	hat,
@@ -386,6 +392,7 @@ function Canvas({
 					className={avatarClassName}
 					style={{
 						...avatarStyle,
+						...(outfit?.bodyMask ? { containerType: 'inline-size' } : {}),
 						overflow: 'hidden',
 						position: 'absolute',
 						top: Math.max(2, size / 40) * -1,
@@ -393,23 +400,27 @@ function Canvas({
 						transform: 'unset',
 					}}
 				>
-					<div style={{ position: 'absolute', inset: 0, zIndex: 2, ...bodyMaskStyle }}>
-					<img
-						src={hatImg.base}
-						className={classes.base}
-						//@ts-ignore
-						onError={(e: any) => {
-							e.target.onError = null;
-							e.target.src = redAlive;
-						}}
-						alt=""
-					/>
-					</div>
-
-					<img src={customSkin || hatImg.skin} className={classes.skin} onError={onerror} onLoad={onload} alt="" />
-					{overflow && hatElement}
+					{outfit ? (
+						<OutfitLayers outfit={outfit} size={size} fallback={hatImg} />
+					) : (
+						<>
+							<div style={{ position: 'absolute', inset: 0, zIndex: 2, ...bodyMaskStyle }}>
+								<img
+									src={hatImg.base}
+									className={classes.base}
+									onError={(e) => {
+										e.currentTarget.onerror = null;
+										e.currentTarget.src = redAlive;
+									}}
+									alt=""
+								/>
+							</div>
+							<img src={customSkin || hatImg.skin} className={classes.skin} onError={onerror} onLoad={onload} alt="" />
+							{overflow && hatElement}
+						</>
+					)}
 				</div>
-				{!overflow && hatElement}
+				{!outfit && !overflow && hatElement}
 				{usingRadio && <img src={RadioSVG} className={classes.radio} alt="" />}
 			</div>
 		</>
