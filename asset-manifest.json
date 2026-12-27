@@ -1,8 +1,8 @@
 {
   "files": {
-    "main.css": "/BetterCrewlink-obs_fix/static/css/main.0a6f0058.chunk.css",
-    "main.js": "/BetterCrewlink-obs_fix/static/js/main.c4d74212.chunk.js",
-    "main.js.map": "/BetterCrewlink-obs_fix/static/js/main.c4d74212.chunk.js.map",
+    "main.css": "/BetterCrewlink-obs_fix/static/css/main.d3a1a93b.chunk.css",
+    "main.js": "/BetterCrewlink-obs_fix/static/js/main.fae45bbc.chunk.js",
+    "main.js.map": "/BetterCrewlink-obs_fix/static/js/main.fae45bbc.chunk.js.map",
     "runtime-main.js": "/BetterCrewlink-obs_fix/static/js/runtime-main.6dd20c42.js",
     "runtime-main.js.map": "/BetterCrewlink-obs_fix/static/js/runtime-main.6dd20c42.js.map",
     "static/js/2.8a9b15db.chunk.js": "/BetterCrewlink-obs_fix/static/js/2.8a9b15db.chunk.js",
@@ -10,14 +10,14 @@
     "static/js/3.a0595c8d.chunk.js": "/BetterCrewlink-obs_fix/static/js/3.a0595c8d.chunk.js",
     "static/js/3.a0595c8d.chunk.js.map": "/BetterCrewlink-obs_fix/static/js/3.a0595c8d.chunk.js.map",
     "index.html": "/BetterCrewlink-obs_fix/index.html",
-    "static/css/main.0a6f0058.chunk.css.map": "/BetterCrewlink-obs_fix/static/css/main.0a6f0058.chunk.css.map",
+    "static/css/main.d3a1a93b.chunk.css.map": "/BetterCrewlink-obs_fix/static/css/main.d3a1a93b.chunk.css.map",
     "static/js/2.8a9b15db.chunk.js.LICENSE.txt": "/BetterCrewlink-obs_fix/static/js/2.8a9b15db.chunk.js.LICENSE.txt",
     "static/media/radio.be44d99c.svg": "/BetterCrewlink-obs_fix/static/media/radio.be44d99c.svg"
   },
   "entrypoints": [
     "static/js/runtime-main.6dd20c42.js",
     "static/js/2.8a9b15db.chunk.js",
-    "static/css/main.0a6f0058.chunk.css",
-    "static/js/main.c4d74212.chunk.js"
+    "static/css/main.d3a1a93b.chunk.css",
+    "static/js/main.fae45bbc.chunk.js"
   ]
 }
