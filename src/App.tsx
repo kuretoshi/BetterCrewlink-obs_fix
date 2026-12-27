@@ -340,8 +340,7 @@ const App: React.FC = function () {
       <OverlayWatermark
         serverURL={settings.serverURL}
         version={settings.version}
-        lowered={voiceState.mod === "SUPER_NEW_ROLES"}
-        inGame={voiceState.overlayState.gameState === GameState.TASKS}
+        gameState={voiceState.overlayState.gameState}
         mod={voiceState.mod}
       />
       {settings.meetingOverlay &&
@@ -368,26 +367,26 @@ const App: React.FC = function () {
 interface OverlayWatermarkProps {
   serverURL: string;
   version: string;
-  lowered: boolean;
-  inGame: boolean;
+  gameState: GameState;
   mod: ModsType;
 }
 
-const OverlayWatermark: React.FC<OverlayWatermarkProps> = ({
+export const OverlayWatermark: React.FC<OverlayWatermarkProps> = ({
   serverURL,
   version,
-  lowered,
-  inGame,
+  gameState,
   mod,
 }: OverlayWatermarkProps) => {
-  const isNoS = mod === "NoS";
+  const classes = ["tanuki-overlay-watermark"];
+  // Keep the mod selectors available for existing OBS custom CSS.
+  if (mod === "SUPER_NEW_ROLES") classes.push("tanuki-overlay-watermark_snr");
+  if (gameState === GameState.TASKS || gameState === GameState.DISCUSSION) {
+    classes.push("tanuki-overlay-watermark_game");
+  }
+  if (mod === "NoS") classes.push("tanuki-overlay-watermark_nos");
 
   return (
-    <div
-      className={`tanuki-overlay-watermark${lowered ? " tanuki-overlay-watermark_snr" : ""}${
-        inGame ? " tanuki-overlay-watermark_game" : ""
-      }${isNoS ? " tanuki-overlay-watermark_nos" : ""}`}
-    >
+    <div className={classes.join(" ")}>
       <div>TanukiBCL v{version}</div>
       <div>{serverURL}</div>
     </div>
